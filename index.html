@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>英単語_mania</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="apple-touch-icon" href="icon.png"> 
+    
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --primary: #4a90e2;
+            --secondary: #fff;
+            --accent: #ff6b6b;
+            --correct: #2ecc71;
+            --delete: #e74c3c;
+            --nav-bg: #222;
+            --nav-text: #fff;
+            --nav-active: #4a90e2;
+            --list-bg: transparent; /* 解放背景用 */
+        }
+        body.dark-mode {
+            --bg-color: #1e1e1e;
+            --text-color: #f0f0f0;
+            --primary: #bb86fc;
+            --secondary: #2d2d2d;
+            --nav-bg: #111;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0; padding: 0;
+            padding-bottom: 70px; /* ナビゲーションバーの余白 */
+            transition: background-color 0.3s;
+        }
+        .screen { display: none; padding: 20px; max-width: 600px; margin: 0 auto; background: var(--list-bg); min-height: calc(100vh - 70px);}
+        .screen.active { display: block; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .btn-icon { background: var(--primary); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+        
+        .point-container { background: var(--secondary); padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px;}
+        .progress-bar { background: #ddd; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 5px; }
+        .progress-fill { background: var(--primary); height: 100%; width: 0%; transition: width 0.5s; }
+        
+        .set-item { background: var(--secondary); padding: 15px; margin-bottom: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .set-info { cursor: pointer; flex-grow: 1; }
+        .btn-delete { background: none; border: none; color: #ccc; font-size: 20px; cursor: pointer; padding: 5px 10px; transition: color 0.2s; }
+        .btn-delete:hover { color: var(--delete); }
+        
+        input[type="text"], input[type="number"], textarea, select { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: var(--secondary); color: var(--text-color); font-size: 16px; width: 100%; box-sizing: border-box;}
+        
+        .quiz-container { text-align: center; margin-top: 30px; }
+        .question { font-size: 32px; font-weight: bold; margin-bottom: 20px; }
+        #answer-input { font-size: 24px; text-align: center; width: 80%; padding: 15px; margin-bottom: 20px; }
+        .combo-text { color: var(--accent); font-size: 24px; font-weight: bold; font-style: italic; opacity: 0; transition: opacity 0.2s; }
+        
+        .timer-bar-container { width: 100%; height: 6px; background: #ddd; margin-bottom: 20px; border-radius: 3px; overflow: hidden; display: none; }
+        .timer-bar-fill { height: 100%; background: var(--accent); width: 100%; }
+
+        .mistake-list { text-align: left; background: var(--secondary); padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        .mistake-item { color: var(--accent); margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;}
+        .correct-ans { color: var(--correct); font-weight: bold; }
+
+        .transfer-section { margin-top: 25px; border-top: 2px dashed #ccc; padding-top: 20px; }
+        .transfer-code-box { background: #eee; padding: 10px; font-family: monospace; font-size: 10px; word-break: break-all; border-radius: 4px; border: 1px solid #ccc; max-height: 80px; overflow-y: auto; margin-bottom: 10px; color: #333;}
+        
+        .setting-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+
+        /* 追加：ボトムナビゲーション */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: var(--nav-bg); color: var(--nav-text);
+            display: flex; justify-content: space-around;
+            padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom));
+            z-index: 1000; box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center;
+            font-size: 11px; cursor: pointer; color: #888;
+        }
+        .nav-item.active { color: var(--nav-active); }
+        .nav-icon { font-size: 22px; margin-bottom: 3px; }
+
+        /* 追加：ネームプレート */
+        .nameplate {
+            background: linear-gradient(135deg, var(--primary), #8e44ad);
+            color: white; padding: 15px; border-radius: 12px; margin-bottom: 20px;
+            display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .nameplate-icon {
+            font-size: 40px; width: 60px; height: 60px; background: rgba(255,255,255,0.2);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+        }
+        .nameplate-info { flex: 1; }
+        .nameplate-name { font-size: 20px; font-weight: bold; margin-bottom: 4px; }
+        .nameplate-hitokoto { font-size: 12px; opacity: 0.9; margin-bottom: 4px; }
+        .nameplate-badge {
+            display: inline-block; background: gold; color: #333;
+            font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px;
+        }
+
+        .summary-checkbox-list { background: var(--secondary); padding: 10px; border-radius: 8px; margin-bottom: 20px; max-height: 200px; overflow-y: auto;}
+    </style>
+</head>
+<body>
+
+    <div id="screen-list" class="screen active tab-screen">
+        <div class="header">
+            <button class="btn-icon" onclick="openCreateScreen()">+</button>
+            <h2 style="margin:0;">英単語_mania</h2>
+            <div style="width:40px;"></div> 
+        </div>
+        
+        <div class="point-container">
+            <div>総ポイント: <span id="point-display">0</span> <span id="rank-display" style="font-size: 12px; color: gray;"></span></div>
+            <div class="progress-bar"><div id="point-bar" class="progress-fill"></div></div>
+            <div id="next-reward-msg" style="font-size: 12px; color: var(--accent); margin-top: 5px; font-weight:bold;"></div>
+        </div>
+
+        <div id="sets-container"></div>
+    </div>
+
+    <div id="screen-summary" class="screen tab-screen">
+        <h2 style="text-align:center; color: var(--primary);">まとめテスト</h2>
+        <p style="font-size: 14px; color: gray;">複数のリストを選んで一気にテストします。<br>※1日1回限定。100点満点で採点され、そのままポイントになります！時間制限なし。</p>
+        
+        <div id="summary-status" style="text-align:center; margin-bottom:15px; font-weight:bold;"></div>
+
+        <div class="summary-checkbox-list" id="summary-set-list">
+            </div>
+
+        <button id="btn-start-summary" class="btn" style="width:100%; background: var(--accent); font-size:18px;" onclick="startSummaryTest()">テスト開始！</button>
+    </div>
+
+    <div id="screen-explore" class="screen tab-screen">
+        <h2 style="text-align:center;">よく間違える単語</h2>
+        <p style="font-size: 12px; color: gray;">直近3日以内に複数回間違えた単語を自動でリストアップします。（3日経過で自動クリア）</p>
+        <div id="wrong-words-container" class="mistake-list">
+            </div>
+    </div>
+
+    <div id="screen-profile" class="screen tab-screen">
+        <h2 style="text-align:center; margin-top:0;">プロフィール</h2>
+        
+        <div class="nameplate">
+            <div class="nameplate-icon" id="disp-icon">👤</div>
+            <div class="nameplate-info">
+                <div class="nameplate-name" id="disp-name">ユーザー</div>
+                <div class="nameplate-hitokoto" id="disp-hitokoto"></div>
+                <div class="nameplate-badge" id="disp-badge" style="display:none;"></div>
+            </div>
+        </div>
+
+        <div style="background: var(--secondary); padding: 15px; border-radius: 8px; margin-bottom:20px;">
+            <h3 style="margin-top:0;">プレート設定</h3>
+            <div class="setting-item">
+                <span>名前</span>
+                <input type="text" id="edit-name" onchange="updateProfile()" style="width:150px; flex:none;">
+            </div>
+            <div class="setting-item">
+                <span>アイコン</span>
+                <select id="edit-icon" onchange="updateProfile()" style="width:150px; flex:none;"></select>
+            </div>
+            <div class="setting-item">
+                <span>一言</span>
+                <select id="edit-hitokoto" onchange="updateProfile()" style="width:150px; flex:none;"></select>
+            </div>
+            <div class="setting-item">
+                <span>バッジ</span>
+                <select id="edit-badge" onchange="updateProfile()" style="width:150px; flex:none;"></select>
+            </div>
+            <div class="setting-item">
+                <span>リスト背景色</span>
+                <select id="edit-bg" onchange="updateProfile()" style="width:150px; flex:none;"></select>
+            </div>
+        </div>
+
+        <h3 style="margin-top:0;">詳細設定</h3>
+        <div style="background: var(--secondary); padding: 15px; border-radius: 8px; margin-bottom:20px;">
+            <div class="setting-item">
+                <span>大文字・小文字を厳密に判定</span>
+                <input type="checkbox" id="setting-strict" onchange="updateSettingsOnly()">
+            </div>
+            <div class="setting-item">
+                <span>テストの合計時間を計測する</span>
+                <input type="checkbox" id="setting-measure-time" onchange="updateSettingsOnly()">
+            </div>
+            <div class="setting-item">
+                <span>問題に制限時間を設ける</span>
+                <input type="checkbox" id="setting-limit-per-q" onchange="updateSettingsOnly()">
+            </div>
+            <div class="setting-item" id="limit-value-container">
+                <span>制限時間(5-180秒)</span>
+                <input type="number" id="setting-q-time" min="5" max="180" style="width: 60px; flex:none;" onchange="updateSettingsOnly()">
+            </div>
+            <div class="setting-item" id="setting-dark-container" style="display: none; color: var(--primary);">
+                <span>★ 解放済み: ダークモード</span>
+                <input type="checkbox" id="setting-dark" onchange="toggleDarkMode(); updateSettingsOnly();">
+            </div>
+            
+            <button class="btn" style="width:100%; margin-top:15px; background: #6c5ce7;" onclick="shareData()">
+                コードを生成して共有 (同期・バックアップ用)
+            </button>
+        </div>
+
+        <div class="transfer-section">
+            <h3>データの引き継ぎ・バックアップ</h3>
+            <button class="btn" style="width:100%; margin-bottom:10px;" onclick="exportData()">引き継ぎコードを発行する</button>
+            <div id="export-area" style="display:none;">
+                <div id="transfer-code-display" class="transfer-code-box"></div>
+            </div>
+            <textarea id="import-code-input" placeholder="ここにコードを貼り付けてください" style="height:60px; margin-bottom:10px;"></textarea>
+            <button class="btn" style="width:100%; background:var(--accent);" onclick="importData()">データを読み込む</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchTab('screen-list', this)">
+            <span class="nav-icon">🏠</span><span>リスト</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('screen-summary', this)">
+            <span class="nav-icon">📝</span><span>まとめテスト</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('screen-explore', this)">
+            <span class="nav-icon">⚠️</span><span>よく間違える</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('screen-profile', this)">
+            <span class="nav-icon">👤</span><span>プロフィール</span>
+        </div>
+    </div>
+
+
+    <div id="screen-create" class="screen">
+        <h2>新しいクイズ範囲を作成</h2>
+        <input type="text" id="set-title" placeholder="範囲の名前 (例: 航空用語)" style="width: 95%; margin-bottom: 20px;">
+        <div id="words-container">
+            <div class="word-row" style="display:flex; gap:10px; margin-bottom:10px;">
+                <input type="text" class="ja-input" placeholder="日本語">
+                <input type="text" class="en-input" placeholder="英語">
+            </div>
+        </div>
+        <button class="btn" style="background: gray; width:100%; margin-top:10px;" onclick="addWordRow()">+ 単語を追加</button>
+        <div style="margin-top: 30px; display: flex; justify-content: space-between; gap:10px;">
+            <button class="btn" style="background: #95a5a6; flex:1;" onclick="switchTab('screen-list')">キャンセル</button>
+            <button class="btn" style="flex:1;" onclick="saveSet()">保存する</button>
+        </div>
+    </div>
+
+    <div id="screen-quiz" class="screen">
+        <div class="header">
+            <span id="quiz-progress">1 / 10</span>
+            <button class="btn" style="padding: 5px 10px;" onclick="abortQuiz()">中断</button>
+        </div>
+        <div class="timer-bar-container" id="quiz-timer-container">
+            <div class="timer-bar-fill" id="quiz-timer-fill"></div>
+        </div>
+        <div class="quiz-container">
+            <div id="combo-display" class="combo-text">1 Combo!</div>
+            <div id="question-text" class="question">日本語</div>
+            <form id="quiz-form" onsubmit="submitAnswer(event)">
+                <input type="text" id="answer-input" autocomplete="off" autofocus>
+                <br>
+                <button type="submit" class="btn" style="width: 80%;">答える</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="screen-result" class="screen">
+        <h2 style="text-align: center;" id="result-title">テスト終了！</h2>
+        <h3 style="text-align: center;">正解数: <span id="score-display">0</span> / <span id="total-display">0</span></h3>
+        <h2 style="text-align: center; color: var(--accent); display:none;" id="summary-score-display">スコア: <span id="summary-score-val">0</span>点</h2>
+        <p id="time-result-display" style="text-align: center; font-weight: bold; display: none;">タイム: <span id="total-time-elapsed">0</span>秒</p>
+        <p style="text-align: center; color: var(--primary);">獲得ポイント: +<span id="earned-points">0</span></p>
+        <div id="mistakes-container" class="mistake-list">
+            <h4>結果詳細:</h4>
+            <div id="mistakes-list"></div>
+        </div>
+        <div style="text-align: center; margin-top: 30px; display: flex; flex-direction: column; gap: 10px;">
+            <button id="retry-mistakes-btn" class="btn" style="background: var(--accent);" onclick="retryMistakes()">間違えた問題だけで再挑戦</button>
+            <button class="btn" onclick="returnToList()">戻る</button>
+        </div>
+    </div>
+
+
+<script>
+    // --- ポイント報酬（マイルストーン）定義 ---
+    const REWARDS = [
+        { pt: 50, type: 'system', id: 'combo', name: 'コンボ演出解放' },
+        { pt: 100, type: 'system', id: 'darkmode', name: 'ダークモード解放' },
+        { pt: 500, type: 'icon', id: '😎', name: 'アイコン: 😎' },
+        { pt: 1000, type: 'hitokoto', id: '単語初心者', name: '一言: 単語初心者' },
+        { pt: 1500, type: 'bg', id: '#e8f4f8', name: '背景: うすい青' },
+        { pt: 2000, type: 'badge', id: 'ブロンズルーキー', name: 'バッジ: ブロンズ' },
+        { pt: 3000, type: 'icon', id: '✈️', name: 'アイコン: ✈️' },
+        { pt: 5000, type: 'hitokoto', id: '継続は力なり', name: '一言: 継続は力なり' },
+        { pt: 8000, type: 'bg', id: '#fdf5e6', name: '背景: ウォーム' },
+        { pt: 10000, type: 'badge', id: 'シルバーマニア', name: 'バッジ: シルバー' },
+        { pt: 20000, type: 'icon', id: '👑', name: 'アイコン: 👑' },
+        { pt: 30000, type: 'hitokoto', id: '英単語の鬼', name: '一言: 英単語の鬼' },
+        { pt: 50000, type: 'badge', id: 'ゴールドマスター', name: 'バッジ: ゴールド' },
+        { pt: 80000, type: 'hitokoto', id: '神の領域', name: '一言: 神の領域' },
+        { pt: 100000, type: 'badge', id: 'Mania Legend', name: 'バッジ: Legend' }
+    ];
+
+    // --- データ管理 ---
+    let appData = JSON.parse(localStorage.getItem('tangoManiaData')) || {
+        sets: [], points: 0, unlocked: [],
+        settings: { strict: false, dark: false, measureTime: false, limitPerQ: false, qTime: 10 }
+    };
+
+    // 新機能用のデータ補完（データ引き継ぎ・アップデート対策）
+    if (!appData.profile) appData.profile = { name: 'ユーザー', icon: '👤', hitokoto: '', badge: '', bg: 'transparent' };
+    if (!appData.unlockedItems) appData.unlockedItems = { icons: ['👤'], hitokotos: ['(なし)'], badges: ['(なし)'], bg: ['transparent'] };
+    if (!appData.mistakeHistory) appData.mistakeHistory = [];
+    if (!appData.lastSummaryDate) appData.lastSummaryDate = '';
+
+    // 古い形式の unlocked 配列を新しい unlockedItems へ移行＆同期
+    REWARDS.forEach(r => {
+        if (appData.points >= r.pt) {
+            if (r.type === 'system' && !appData.unlocked.includes(r.id)) appData.unlocked.push(r.id);
+            if (r.type === 'icon' && !appData.unlockedItems.icons.includes(r.id)) appData.unlockedItems.icons.push(r.id);
+            if (r.type === 'hitokoto' && !appData.unlockedItems.hitokotos.includes(r.id)) appData.unlockedItems.hitokotos.push(r.id);
+            if (r.type === 'badge' && !appData.unlockedItems.badges.includes(r.id)) appData.unlockedItems.badges.push(r.id);
+            if (r.type === 'bg' && !appData.unlockedItems.bg.includes(r.id)) appData.unlockedItems.bg.push(r.id);
+        }
+    });
+
+    let currentQuiz = [];
+    let currentQuestionIndex = 0;
+    let mistakes = [];
+    let currentCombo = 0;
+    let quizStartTime = 0;
+    let questionTimer = null;
+    let timeLeft = 0;
+    let isSummaryMode = false;
+
+    window.onload = () => {
+        applySettings();
+        renderList();
+        updatePointDisplay();
+        initProfileDropdowns();
+        updateProfileDisplay();
+    };
+
+    function saveData() { localStorage.setItem('tangoManiaData', JSON.stringify(appData)); }
+
+    // --- ナビゲーション切り替え ---
+    function switchTab(screenId, navElement = null) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        
+        if (navElement) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            navElement.classList.add('active');
+        }
+
+        // 各タブ表示時の初期化処理
+        if (screenId === 'screen-summary') renderSummaryScreen();
+        if (screenId === 'screen-explore') renderWrongWords();
+        if (screenId === 'screen-profile') initProfileDropdowns();
+
+        window.scrollTo(0,0);
+    }
+
+    function switchScreen(screenId) {
+        // テスト画面などはタブのハイライトを維持したまま切り替える
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        window.scrollTo(0,0);
+    }
+
+    // --- リスト表示 & 削除 ---
+    function renderList() {
+        const container = document.getElementById('sets-container');
+        container.innerHTML = '';
+        if (appData.sets.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:gray; margin-top:50px;">リストが空です。<br>右上の＋ボタンから追加してね。</p>';
+            return;
+        }
+        appData.sets.forEach((set, index) => {
+            const div = document.createElement('div');
+            div.className = 'set-item';
+            div.innerHTML = `<div class="set-info" onclick="startQuiz(${index})"><b>${set.title}</b> (${set.words.length}語)</div><button class="btn-delete" onclick="deleteSet(event, ${index})">×</button>`;
+            container.appendChild(div);
+        });
+    }
+
+    function deleteSet(event, index) {
+        event.stopPropagation();
+        if(confirm(`「${appData.sets[index].title}」を削除しますか？`)) {
+            appData.sets.splice(index, 1);
+            saveData(); renderList();
+        }
+    }
+
+    // --- プロフィール・ネームプレート機能 ---
+    function initProfileDropdowns() {
+        document.getElementById('edit-name').value = appData.profile.name;
+        
+        const populate = (id, arr, selected) => {
+            const sel = document.getElementById(id);
+            sel.innerHTML = '';
+            arr.forEach(item => {
+                let opt = document.createElement('option');
+                opt.value = item; opt.text = item === 'transparent' ? '標準' : item;
+                if(item === selected) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        };
+        populate('edit-icon', appData.unlockedItems.icons, appData.profile.icon);
+        populate('edit-hitokoto', appData.unlockedItems.hitokotos, appData.profile.hitokoto);
+        populate('edit-badge', appData.unlockedItems.badges, appData.profile.badge);
+        populate('edit-bg', appData.unlockedItems.bg, appData.profile.bg);
+    }
+
+    function updateProfile() {
+        appData.profile.name = document.getElementById('edit-name').value || 'ユーザー';
+        appData.profile.icon = document.getElementById('edit-icon').value;
+        appData.profile.hitokoto = document.getElementById('edit-hitokoto').value;
+        appData.profile.badge = document.getElementById('edit-badge').value;
+        appData.profile.bg = document.getElementById('edit-bg').value;
+        saveData();
+        updateProfileDisplay();
+    }
+
+    function updateProfileDisplay() {
+        document.getElementById('disp-name').innerText = appData.profile.name;
+        document.getElementById('disp-icon').innerText = appData.profile.icon;
+        document.getElementById('disp-hitokoto').innerText = appData.profile.hitokoto === '(なし)' ? '' : appData.profile.hitokoto;
+        
+        const badgeEl = document.getElementById('disp-badge');
+        if (appData.profile.badge && appData.profile.badge !== '(なし)') {
+            badgeEl.style.display = 'inline-block';
+            badgeEl.innerText = appData.profile.badge;
+        } else {
+            badgeEl.style.display = 'none';
+        }
+
+        // リスト背景の適用
+        document.documentElement.style.setProperty('--list-bg', appData.profile.bg);
+    }
+
+    // --- よく間違える単語機能 ---
+    function recordMistake(ja, en) {
+        const now = Date.now();
+        let existing = appData.mistakeHistory.find(m => m.ja === ja && m.en === en);
+        if (existing) {
+            existing.count++;
+            existing.lastMistake = now;
+        } else {
+            appData.mistakeHistory.push({ ja, en, count: 1, lastMistake: now });
+        }
+        saveData();
+    }
+
+    function renderWrongWords() {
+        const container = document.getElementById('wrong-words-container');
+        const now = Date.now();
+        const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+        
+        // 3日以上前のデータを削除
+        appData.mistakeHistory = appData.mistakeHistory.filter(m => (now - m.lastMistake) <= threeDaysMs);
+        saveData();
+
+        // 2回以上間違えたものを抽出
+        let targets = appData.mistakeHistory.filter(m => m.count >= 2).sort((a,b) => b.count - a.count);
+
+        if (targets.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:gray;">よく間違える単語はありません。素晴らしい！</p>';
+            return;
+        }
+
+        container.innerHTML = targets.map(m => `
+            <div class="mistake-item">
+                <div style="display:flex; justify-content:space-between;">
+                    <b>${m.ja}</b>
+                    <span style="font-size:12px; color:gray;">ミス: ${m.count}回</span>
+                </div>
+                <div class="correct-ans">${m.en}</div>
+            </div>
+        `).join('');
+    }
+
+    // --- まとめテスト機能 ---
+    function renderSummaryScreen() {
+        const todayStr = new Date().toLocaleDateString();
+        const btn = document.getElementById('btn-start-summary');
+        const status = document.getElementById('summary-status');
+        const listDiv = document.getElementById('summary-set-list');
+
+        listDiv.innerHTML = '';
+        
+        if (appData.lastSummaryDate === todayStr) {
+            status.innerText = "本日のまとめテストは終了しました。また明日！";
+            status.style.color = "var(--delete)";
+            btn.style.display = "none";
+            return;
+        }
+
+        status.innerText = "テストに含めるリストを選んでください";
+        status.style.color = "var(--text-color)";
+        btn.style.display = "block";
+
+        if (appData.sets.length === 0) {
+            listDiv.innerHTML = '<p style="text-align:center; color:gray;">リストがありません</p>';
+            btn.style.display = "none";
+            return;
+        }
+
+        appData.sets.forEach((set, idx) => {
+            listDiv.innerHTML += `
+                <label style="display:flex; align-items:center; gap:10px; margin-bottom:10px; padding:5px;">
+                    <input type="checkbox" class="summary-check" value="${idx}" checked style="flex:none; width:20px; height:20px;">
+                    <span style="flex:1;">${set.title} <small>(${set.words.length}語)</small></span>
+                </label>
+            `;
+        });
+    }
+
+    function startSummaryTest() {
+        const checks = document.querySelectorAll('.summary-check:checked');
+        if (checks.length === 0) return alert('最低1つのリストを選択してください');
+
+        let combinedWords = [];
+        checks.forEach(chk => {
+            combinedWords = combinedWords.concat(appData.sets[chk.value].words);
+        });
+
+        if (combinedWords.length === 0) return alert('単語がありません');
+
+        isSummaryMode = true;
+        currentQuiz = combinedWords.sort(() => Math.random() - 0.5);
+        
+        initQuizState();
+        showNextQuestion(); 
+        switchScreen('screen-quiz');
+    }
+
+    // --- クイズロジック（通常・まとめ共通） ---
+    function startQuiz(idx) {
+        isSummaryMode = false;
+        currentQuiz = [...appData.sets[idx].words].sort(() => Math.random() - 0.5);
+        initQuizState();
+        showNextQuestion(); switchScreen('screen-quiz');
+    }
+
+    function initQuizState() {
+        currentQuestionIndex = 0; mistakes = []; currentCombo = 0;
+        quizStartTime = Date.now();
+    }
+
+    function retryMistakes() {
+        if (mistakes.length === 0) return;
+        isSummaryMode = false; // 再挑戦は通常モード
+        const retryWords = mistakes.map(m => ({ja: m.ja, en: m.en}));
+        currentQuiz = retryWords.sort(() => Math.random() - 0.5);
+        initQuizState();
+        showNextQuestion(); 
+        switchScreen('screen-quiz');
+    }
+
+    function showNextQuestion() {
+        if (currentQuestionIndex >= currentQuiz.length) return finishQuiz();
+        if(questionTimer) clearInterval(questionTimer);
+
+        document.getElementById('quiz-progress').innerText = `${currentQuestionIndex + 1} / ${currentQuiz.length}`;
+        document.getElementById('question-text').innerText = currentQuiz[currentQuestionIndex].ja;
+        const input = document.getElementById('answer-input');
+        input.value = ''; input.style.backgroundColor = 'var(--secondary)';
+
+        // まとめモードは時間制限強制オフ
+        if(appData.settings.limitPerQ && !isSummaryMode) {
+            startQuestionTimer();
+        } else {
+            document.getElementById('quiz-timer-container').style.display = 'none';
+        }
+        setTimeout(() => input.focus(), 150);
+    }
+
+    function startQuestionTimer() {
+        const bar = document.getElementById('quiz-timer-fill');
+        document.getElementById('quiz-timer-container').style.display = 'block';
+        timeLeft = appData.settings.qTime * 1000;
+        const total = timeLeft;
+        questionTimer = setInterval(() => {
+            timeLeft -= 100;
+            const percent = (timeLeft / total) * 100;
+            bar.style.width = percent + '%';
+            if (timeLeft <= 0) {
+                clearInterval(questionTimer);
+                handleTimeout();
+            }
+        }, 100);
+    }
+
+    function handleTimeout() {
+        const ja = currentQuiz[currentQuestionIndex].ja;
+        const en = currentQuiz[currentQuestionIndex].en;
+        mistakes.push({ ja, en, user: "(時間切れ)" });
+        recordMistake(ja, en);
+        currentCombo = 0;
+        currentQuestionIndex++;
+        showNextQuestion();
+    }
+
+    function submitAnswer(e) {
+        if(e) e.preventDefault();
+        if(questionTimer) clearInterval(questionTimer);
+
+        const input = document.getElementById('answer-input');
+        let user = input.value.trim(), correct = currentQuiz[currentQuestionIndex].en;
+        let ja = currentQuiz[currentQuestionIndex].ja;
+
+        if (!appData.settings.strict) { user = user.toLowerCase(); correct = correct.toLowerCase(); }
+        
+        if (user === correct) {
+            input.style.backgroundColor = '#d4edda';
+            currentCombo++;
+            showComboEffect();
+        } else {
+            mistakes.push({ja, en:correct, user:input.value});
+            recordMistake(ja, currentQuiz[currentQuestionIndex].en);
+            currentCombo = 0;
+        }
+        currentQuestionIndex++; 
+        setTimeout(showNextQuestion, 400);
+    }
+
+    function showComboEffect() {
+        if (currentCombo > 1 && appData.unlocked.includes('combo')) {
+            const el = document.getElementById('combo-display');
+            el.innerText = `${currentCombo} Combo!`; el.style.opacity = 1;
+            setTimeout(() => el.style.opacity = 0, 500);
+        }
+    }
+
+    function finishQuiz() {
+        if(questionTimer) clearInterval(questionTimer);
+        
+        const correctCount = currentQuiz.length - mistakes.length;
+        let earned = 0;
+        
+        if (isSummaryMode) {
+            // まとめテスト：100点満点計算
+            const score100 = Math.round((correctCount / currentQuiz.length) * 100);
+            earned = score100; // スコアがそのままポイント
+            
+            document.getElementById('summary-score-display').style.display = 'block';
+            document.getElementById('summary-score-val').innerText = score100;
+            document.getElementById('result-title').innerText = "まとめテスト結果";
+
+            appData.lastSummaryDate = new Date().toLocaleDateString();
+
+            // 特殊バッジ付与判定
+            if (score100 === 100 && !appData.unlockedItems.badges.includes('まとめ満点💯')) {
+                appData.unlockedItems.badges.push('まとめ満点💯');
+                alert("🎉まとめテスト満点達成！特別なバッジを獲得しました！");
+            }
+        } else {
+            // 通常テスト：1問3pt + 全問正解10pt
+            earned = correctCount * 3;
+            if (mistakes.length === 0 && currentQuiz.length > 0) earned += 10;
+            
+            document.getElementById('summary-score-display').style.display = 'none';
+            document.getElementById('result-title').innerText = "テスト終了！";
+        }
+        
+        appData.points += earned; 
+        saveData();
+
+        // 時間表示（まとめテストは強制計測）
+        if(appData.settings.measureTime || isSummaryMode) {
+            const totalTime = ((Date.now() - quizStartTime) / 1000).toFixed(1);
+            document.getElementById('total-time-elapsed').innerText = totalTime;
+            document.getElementById('time-result-display').style.display = 'block';
+        } else {
+            document.getElementById('time-result-display').style.display = 'none';
+        }
+
+        document.getElementById('score-display').innerText = correctCount;
+        document.getElementById('total-display').innerText = currentQuiz.length;
+        document.getElementById('earned-points').innerText = earned;
+        document.getElementById('mistakes-list').innerHTML = mistakes.length ? mistakes.map(m => `<div class="mistake-item">✖ ${m.ja}<br><span class="correct-ans">正解: ${m.en}</span> (回答: ${m.user||'未入力'})</div>`).join('') : '<p style="color:var(--correct);">全問正解！完璧です！</p>';
+        
+        document.getElementById('retry-mistakes-btn').style.display = mistakes.length > 0 ? 'block' : 'none';
+        switchScreen('screen-result');
+    }
+
+    // --- 設定・引き継ぎ ---
+    function updateSettingsOnly() {
+        appData.settings.strict = document.getElementById('setting-strict').checked;
+        appData.settings.dark = document.getElementById('setting-dark').checked;
+        appData.settings.measureTime = document.getElementById('setting-measure-time').checked;
+        appData.settings.limitPerQ = document.getElementById('setting-limit-per-q').checked;
+        let qTimeVal = parseInt(document.getElementById('setting-q-time').value);
+        if(qTimeVal < 5) qTimeVal = 5;
+        if(qTimeVal > 180) qTimeVal = 180;
+        appData.settings.qTime = qTimeVal;
+        saveData();
+    }
+
+    function applySettings() {
+        document.getElementById('setting-strict').checked = appData.settings.strict;
+        document.getElementById('setting-dark').checked = appData.settings.dark;
+        document.getElementById('setting-measure-time').checked = appData.settings.measureTime;
+        document.getElementById('setting-limit-per-q').checked = appData.settings.limitPerQ;
+        document.getElementById('setting-q-time').value = appData.settings.qTime;
+        toggleDarkMode();
+    }
+
+    function toggleDarkMode() { document.body.classList.toggle('dark-mode', document.getElementById('setting-dark').checked); }
+    function returnToList() { 
+        updatePointDisplay(); 
+        if(isSummaryMode) {
+            document.querySelectorAll('.nav-item')[1].click(); // まとめテストタブへ戻る
+        } else {
+            document.querySelectorAll('.nav-item')[0].click(); // リストタブへ戻る
+        }
+    }
+    function abortQuiz() { 
+        if(confirm('中断しますか？')) {
+            if(questionTimer) clearInterval(questionTimer);
+            returnToList();
+        }
+    }
+
+    // --- ポイント管理と報酬 ---
+    function updatePointDisplay() {
+        document.getElementById('point-display').innerText = appData.points;
+        const barValue = (appData.points % 100);
+        document.getElementById('point-bar').style.width = barValue + '%';
+        checkMilestones();
+    }
+
+    function checkMilestones() {
+        let unlockedSomething = false;
+
+        // 解放処理
+        REWARDS.forEach(r => {
+            if (appData.points >= r.pt) {
+                if (r.type === 'system' && !appData.unlocked.includes(r.id)) {
+                    appData.unlocked.push(r.id); unlockedSomething = true;
+                }
+                if (r.type === 'icon' && !appData.unlockedItems.icons.includes(r.id)) {
+                    appData.unlockedItems.icons.push(r.id); unlockedSomething = true;
+                }
+                if (r.type === 'hitokoto' && !appData.unlockedItems.hitokotos.includes(r.id)) {
+                    appData.unlockedItems.hitokotos.push(r.id); unlockedSomething = true;
+                }
+                if (r.type === 'badge' && !appData.unlockedItems.badges.includes(r.id)) {
+                    appData.unlockedItems.badges.push(r.id); unlockedSomething = true;
+                }
+                if (r.type === 'bg' && !appData.unlockedItems.bg.includes(r.id)) {
+                    appData.unlockedItems.bg.push(r.id); unlockedSomething = true;
+                }
+            }
+        });
+
+        if (unlockedSomething) {
+            saveData();
+            initProfileDropdowns(); // ドロップダウン更新
+            alert("新しい報酬が解放されました！プロフィール画面を確認してね。");
+        }
+
+        if (appData.unlocked.includes('darkmode')) document.getElementById('setting-dark-container').style.display = 'flex';
+
+        // 次の報酬を表示
+        const nextReward = REWARDS.find(r => appData.points < r.pt);
+        if (nextReward) {
+            document.getElementById('next-reward-msg').innerText = `次の報酬: ${nextReward.name} (あと${nextReward.pt - appData.points}pt)`;
+        } else {
+            document.getElementById('next-reward-msg').innerText = `全報酬コンプリート！`;
+        }
+    }
+
+    // --- 作成画面用 ---
+    function openCreateScreen() {
+        document.getElementById('set-title').value = '';
+        document.getElementById('words-container').innerHTML = `<div class="word-row" style="display:flex; gap:10px; margin-bottom:10px;"><input type="text" class="ja-input" placeholder="日本語"><input type="text" class="en-input" placeholder="英語"></div>`;
+        switchScreen('screen-create');
+    }
+    function addWordRow() {
+        const row = document.createElement('div'); row.className = 'word-row'; row.style.display = 'flex'; row.style.gap = '10px'; row.style.marginBottom = '10px';
+        row.innerHTML = `<input type="text" class="ja-input" placeholder="日本語"><input type="text" class="en-input" placeholder="英語">`;
+        document.getElementById('words-container').appendChild(row);
+    }
+    function saveSet() {
+        const title = document.getElementById('set-title').value || '無題のリスト';
+        const jas = document.querySelectorAll('.ja-input'), ens = document.querySelectorAll('.en-input');
+        let words = []; jas.forEach((j, i) => { if(j.value && ens[i].value) words.push({ja:j.value, en:ens[i].value}); });
+        if (!words.length) return alert('単語を入力してね');
+        appData.sets.push({title, words}); saveData(); renderList(); 
+        document.querySelectorAll('.nav-item')[0].click(); // リストタブへ戻る
+    }
+
+    // --- 引き継ぎ機能・共有機能 ---
+    function exportData() {
+        const code = btoa(unescape(encodeURIComponent(JSON.stringify(appData))));
+        document.getElementById('transfer-code-display').innerText = code;
+        document.getElementById('export-area').style.display = 'block';
+        alert("コードを発行しました！");
+    }
+
+    async function shareData() {
+        const code = btoa(unescape(encodeURIComponent(JSON.stringify(appData))));
+        
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: '英単語_mania バックアップ',
+                    text: code
+                });
+            } catch (err) {
+                console.log('共有がキャンセルされたか、失敗しました:', err);
+            }
+        } else {
+            // PCブラウザなど共有機能がない場合のフォールバック
+            exportData();
+            alert("お使いのブラウザは直接共有に対応していません。下の「引き継ぎコード」をコピーしてください。");
+        }
+    }
+
+    function importData() {
+        const code = document.getElementById('import-code-input').value.trim();
+        if(!code || !confirm("現在のデータを上書きして読み込みますか？")) return;
+        try {
+            appData = JSON.parse(decodeURIComponent(escape(atob(code))));
+            saveData(); location.reload();
+        } catch(e) { alert("無効なコードです"); }
+    }
+</script>
+</body>
+</html>
